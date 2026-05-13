@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QR Vault</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0a0a0f;
+      --surface: #12121a;
+      --border: #1e1e2e;
+      --accent: #7c3aed;
+      --accent2: #06b6d4;
+      --text: #e2e8f0;
+      --muted: #64748b;
+      --success: #10b981;
+      --error: #ef4444;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Syne', sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Animated grid bg */
+    body::before {
+      content: '';
+      position: fixed; inset: 0; z-index: 0;
+      background-image:
+        linear-gradient(rgba(124,58,237,0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(124,58,237,0.04) 1px, transparent 1px);
+      background-size: 40px 40px;
+      animation: gridDrift 20s linear infinite;
+    }
+    @keyframes gridDrift { from { background-position: 0 0; } to { background-position: 40px 40px; } }
+
+    /* Glowing orbs */
+    .orb {
+      position: fixed; border-radius: 50%; filter: blur(80px); pointer-events: none; z-index: 0;
+    }
+    .orb1 { width: 400px; height: 400px; background: rgba(124,58,237,0.15); top: -100px; right: -100px; }
+    .orb2 { width: 300px; height: 300px; background: rgba(6,182,212,0.1); bottom: -50px; left: -50px; }
+
+    .container {
+      position: relative; z-index: 1;
+      max-width: 680px; margin: 0 auto; padding: 40px 20px 80px;
+    }
+
+    /* Header */
+    header { text-align: center; margin-bottom: 48px; }
+    .logo {
+      display: inline-flex; align-items: center; gap: 10px;
+      margin-bottom: 16px;
+    }
+    .logo-icon {
+      width: 44px; height: 44px; background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border-radius: 10px; display: flex; align-items: center; justify-content: center;
+      font-size: 22px;
+    }
+    .logo-text { font-size: 28px; font-weight: 800; letter-spacing: -0.5px; }
+    .logo-text span { color: var(--accent2); }
+    .tagline { color: var(--muted); font-family: 'Space Mono', monospace; font-size: 13px; }
+
+    /* Card */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 32px;
+      margin-bottom: 24px;
+      position: relative;
+      overflow: hidden;
+    }
+    .card::before {
+      content: '';
+      position: absolute; top: 0; left: 0; right: 0; height: 1px;
+      background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    }
+
+    /* Tabs */
+    .tabs { display: flex; gap: 4px; margin-bottom: 28px; background: var(--bg); border-radius: 10px; padding: 4px; }
+    .tab {
+      flex: 1; padding: 10px; border: none; background: transparent;
+      color: var(--muted); font-family: 'Syne', sans-serif; font-size: 14px; font-weight: 700;
+      border-radius: 8px; cursor: pointer; transition: all 0.2s;
+    }
+    .tab.active { background: var(--accent); color: white; }
+    .tab:hover:not(.active) { color: var(--text); background: var(--border); }
+
+    /* Panels */
+    .panel { display: none; }
+    .panel.active { display: block; }
+
+    /* Drop zone */
+    .drop-zone {
+      border: 2px dashed var(--border);
+      border-radius: 12px;
+      padding: 48px 24px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.25s;
+      position: relative;
+    }
+    .drop-zone:hover, .drop-zone.drag-over {
+      border-color: var(--accent);
+      background: rgba(124,58,237,0.05);
+    }
+    .drop-zone input[type=file] {
+      position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
+    }
+    .drop-icon { font-size: 40px; margin-bottom: 12px; }
+    .drop-label { font-size: 16px; font-weight: 700; margin-bottom: 6px; }
+    .drop-sub { font-size: 13px; color: var(--muted); font-family: 'Space Mono', monospace; }
+    .file-chosen {
+      margin-top: 12px; font-size: 13px; color: var(--accent2);
+      font-family: 'Space Mono', monospace; word-break: break-all;
+    }
+
+    /* URL input */
+    .url-group { display: flex; flex-direction: column; gap: 8px; }
+    .url-group label { font-size: 13px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+    .url-input {
+      background: var(--bg); border: 1px solid var(--border);
+      color: var(--text); border-radius: 10px; padding: 14px 16px;
+      font-family: 'Space Mono', monospace; font-size: 14px; width: 100%;
+      transition: border-color 0.2s;
+      outline: none;
+    }
+    .url-input:focus { border-color: var(--accent); }
+    .url-input::placeholder { color: var(--muted); }
+
+    /* Button */
+    .btn {
+      width: 100%; padding: 14px; margin-top: 20px;
+      background: linear-gradient(135deg, var(--accent), #5b21b6);
+      color: white; border: none; border-radius: 10px;
+      font-family: 'Syne', sans-serif; font-size: 16px; font-weight: 700;
+      cursor: pointer; transition: all 0.2s; letter-spacing: 0.3px;
+      position: relative; overflow: hidden;
+    }
+    .btn:hover { transform: translateY(-1px); box-shadow: 0 8px 30px rgba(124,58,237,0.4); }
+    .btn:active { transform: translateY(0); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+    .btn .spinner { display: none; }
+    .btn.loading .btn-text { display: none; }
+    .btn.loading .spinner { display: inline; }
+
+    /* Result */
+    .result {
+      display: none; text-align: center;
+    }
+    .result.show { display: block; animation: fadeUp 0.4s ease; }
+    @keyframes fadeUp { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+
+    .result-label {
+      font-size: 12px; font-weight: 700; color: var(--success);
+      text-transform: uppercase; letter-spacing: 2px; margin-bottom: 20px;
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+    }
+
+    .qr-frame {
+      display: inline-block; padding: 16px;
+      background: white; border-radius: 16px;
+      box-shadow: 0 0 60px rgba(124,58,237,0.3);
+      margin-bottom: 20px;
+    }
+    .qr-frame img { display: block; width: 200px; height: 200px; }
+
+    .link-box {
+      display: flex; gap: 8px; margin-bottom: 20px;
+    }
+    .link-display {
+      flex: 1; background: var(--bg); border: 1px solid var(--border);
+      border-radius: 8px; padding: 10px 14px;
+      font-family: 'Space Mono', monospace; font-size: 12px;
+      color: var(--accent2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .copy-btn {
+      padding: 10px 14px; background: var(--border); border: none;
+      border-radius: 8px; color: var(--text); cursor: pointer;
+      font-size: 16px; transition: background 0.2s;
+    }
+    .copy-btn:hover { background: var(--accent); }
+
+    .download-qr {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 12px 24px; background: transparent;
+      border: 1px solid var(--accent); border-radius: 10px;
+      color: var(--accent); font-family: 'Syne', sans-serif; font-weight: 700;
+      font-size: 14px; cursor: pointer; transition: all 0.2s; text-decoration: none;
+      margin-bottom: 24px;
+    }
+    .download-qr:hover { background: var(--accent); color: white; }
+
+    .reset-btn {
+      background: none; border: none; color: var(--muted);
+      font-family: 'Space Mono', monospace; font-size: 12px;
+      cursor: pointer; text-decoration: underline;
+    }
+    .reset-btn:hover { color: var(--text); }
+
+    /* History */
+    .history-header {
+      display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px;
+    }
+    .history-title { font-size: 14px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+    .history-list { display: flex; flex-direction: column; gap: 8px; }
+    .history-item {
+      display: flex; align-items: center; gap: 12px;
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 10px; padding: 12px 16px; font-size: 13px;
+    }
+    .history-type {
+      width: 32px; height: 32px; border-radius: 8px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 16px; flex-shrink: 0;
+    }
+    .history-type.file { background: rgba(124,58,237,0.15); }
+    .history-type.url { background: rgba(6,182,212,0.15); }
+    .history-info { flex: 1; overflow: hidden; }
+    .history-name { font-family: 'Space Mono', monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .history-date { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .history-actions { display: flex; gap: 6px; }
+    .h-btn {
+      padding: 6px 10px; border-radius: 6px; border: none;
+      font-size: 12px; cursor: pointer; transition: all 0.2s; font-family: 'Syne', sans-serif;
+    }
+    .h-btn.qr { background: rgba(124,58,237,0.2); color: var(--accent); }
+    .h-btn.qr:hover { background: var(--accent); color: white; }
+    .h-btn.del { background: rgba(239,68,68,0.1); color: var(--error); }
+    .h-btn.del:hover { background: var(--error); color: white; }
+
+    .empty-state { text-align: center; padding: 32px; color: var(--muted); font-family: 'Space Mono', monospace; font-size: 13px; }
+
+    /* Toast */
+    .toast {
+      position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(80px);
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 10px; padding: 12px 20px;
+      font-family: 'Space Mono', monospace; font-size: 13px;
+      transition: transform 0.3s; z-index: 1000; white-space: nowrap;
+    }
+    .toast.show { transform: translateX(-50%) translateY(0); }
+    .toast.success { border-color: var(--success); color: var(--success); }
+    .toast.error { border-color: var(--error); color: var(--error); }
+  </style>
+</head>
+<body>
+  <div class="orb orb1"></div>
+  <div class="orb orb2"></div>
+
+  <div class="container">
+    <header>
+      <div class="logo">
+        <div class="logo-icon">⬡</div>
+        <div class="logo-text">QR <span>Vault</span></div>
+      </div>
+      <p class="tagline">// your permanent QR code generator — no expiry, ever</p>
+    </header>
+
+    <div class="card">
+      <div class="tabs">
+        <button class="tab active" onclick="switchTab('file')">📄 Upload File</button>
+        <button class="tab" onclick="switchTab('url')">🔗 Paste URL</button>
+      </div>
+
+      <!-- File panel -->
+      <div class="panel active" id="panel-file">
+        <div class="drop-zone" id="dropZone">
+          <input type="file" id="fileInput" />
+          <div class="drop-icon">📁</div>
+          <div class="drop-label">Drop any file here</div>
+          <div class="drop-sub">PDF, Excel, Word, Image, ZIP — up to 50MB</div>
+          <div class="file-chosen" id="fileChosen"></div>
+        </div>
+      </div>
+
+      <!-- URL panel -->
+      <div class="panel" id="panel-url">
+        <div class="url-group">
+          <label>Enter URL</label>
+          <input type="text" class="url-input" id="urlInput" placeholder="https://example.com or any link..." />
+        </div>
+      </div>
+
+      <button class="btn" id="generateBtn" onclick="generate()">
+        <span class="btn-text">⬡ Generate QR Code</span>
+        <span class="spinner">⟳ Generating...</span>
+      </button>
+
+      <!-- Result -->
+      <div class="result" id="result">
+        <div style="height:1px;background:var(--border);margin:28px 0"></div>
+        <div class="result-label">✓ QR Code Ready</div>
+        <div class="qr-frame">
+          <img id="qrImg" src="" alt="QR Code" />
+        </div>
+        <div class="link-box">
+          <div class="link-display" id="linkDisplay"></div>
+          <button class="copy-btn" onclick="copyLink()" title="Copy link">⎘</button>
+        </div>
+        <a class="download-qr" id="downloadBtn" download="qr-vault.png">⬇ Download QR PNG</a>
+        <br/>
+        <button class="reset-btn" onclick="reset()">Generate another</button>
+      </div>
+    </div>
+
+    <!-- History -->
+    <div class="card">
+      <div class="history-header">
+        <div class="history-title">📋 Your QR Codes</div>
+        <button class="reset-btn" onclick="loadHistory()">↻ refresh</button>
+      </div>
+      <div class="history-list" id="historyList">
+        <div class="empty-state">Loading...</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    let activeTab = 'file';
+
+    function switchTab(tab) {
+      activeTab = tab;
+      document.querySelectorAll('.tab').forEach((t, i) => t.classList.toggle('active', (i === 0 && tab === 'file') || (i === 1 && tab === 'url')));
+      document.getElementById('panel-file').classList.toggle('active', tab === 'file');
+      document.getElementById('panel-url').classList.toggle('active', tab === 'url');
+    }
+
+    // Drag-and-drop
+    const dropZone = document.getElementById('dropZone');
+    const fileInput = document.getElementById('fileInput');
+    fileInput.addEventListener('change', () => {
+      if (fileInput.files[0]) document.getElementById('fileChosen').textContent = '✓ ' + fileInput.files[0].name;
+    });
+    dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+    dropZone.addEventListener('drop', e => {
+      e.preventDefault(); dropZone.classList.remove('drag-over');
+      if (e.dataTransfer.files[0]) {
+        fileInput.files = e.dataTransfer.files;
+        document.getElementById('fileChosen').textContent = '✓ ' + e.dataTransfer.files[0].name;
+      }
+    });
+
+    async function generate() {
+      const btn = document.getElementById('generateBtn');
+      btn.disabled = true; btn.classList.add('loading');
+
+      try {
+        let res;
+        if (activeTab === 'file') {
+          const file = fileInput.files[0];
+          if (!file) { showToast('Please select a file first', 'error'); return; }
+          const fd = new FormData();
+          fd.append('file', file);
+          res = await fetch('/upload', { method: 'POST', body: fd });
+        } else {
+          const url = document.getElementById('urlInput').value.trim();
+          if (!url) { showToast('Please enter a URL', 'error'); return; }
+          res = await fetch('/upload', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url }) });
+        }
+
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Upload failed');
+
+        document.getElementById('qrImg').src = data.qrDataUrl;
+        document.getElementById('linkDisplay').textContent = data.fileUrl;
+        document.getElementById('downloadBtn').href = data.qrDataUrl;
+        document.getElementById('downloadBtn').download = `qr-${data.id}.png`;
+        document.getElementById('result').classList.add('show');
+        loadHistory();
+      } catch (e) {
+        showToast(e.message, 'error');
+      } finally {
+        btn.disabled = false; btn.classList.remove('loading');
+      }
+    }
+
+    function copyLink() {
+      const link = document.getElementById('linkDisplay').textContent;
+      navigator.clipboard.writeText(link).then(() => showToast('Link copied!', 'success'));
+    }
+
+    function reset() {
+      document.getElementById('result').classList.remove('show');
+      document.getElementById('fileChosen').textContent = '';
+      fileInput.value = '';
+      document.getElementById('urlInput').value = '';
+    }
+
+    async function loadHistory() {
+      const list = document.getElementById('historyList');
+      try {
+        const res = await fetch('/admin');
+        const items = await res.json();
+        if (!items.length) { list.innerHTML = '<div class="empty-state">No QR codes yet. Generate one above!</div>'; return; }
+        list.innerHTML = items.map(item => `
+          <div class="history-item" id="item-${item.id}">
+            <div class="history-type ${item.type}">${item.type === 'file' ? '📄' : '🔗'}</div>
+            <div class="history-info">
+              <div class="history-name">${item.type === 'file' ? item.originalName : item.url}</div>
+              <div class="history-date">${new Date(item.createdAt).toLocaleString()}</div>
+            </div>
+            <div class="history-actions">
+              <button class="h-btn qr" onclick="regenQR('${item.id}')">QR</button>
+              <button class="h-btn del" onclick="deleteItem('${item.id}')">✕</button>
+            </div>
+          </div>
+        `).join('');
+      } catch (e) { list.innerHTML = '<div class="empty-state">Failed to load history</div>'; }
+    }
+
+    async function regenQR(id) {
+      const url = window.location.origin + '/f/' + id;
+      const res = await fetch('https://api.qrserver.com/v1/create-qr-code/?size=512x512&data=' + encodeURIComponent(url));
+      // Use our server's built-in approach instead
+      showToast('Link: ' + url, 'success');
+      navigator.clipboard.writeText(url);
+    }
+
+    async function deleteItem(id) {
+      if (!confirm('Delete this QR code? It will stop working.')) return;
+      await fetch('/admin/' + id, { method: 'DELETE' });
+      document.getElementById('item-' + id)?.remove();
+      showToast('Deleted', 'success');
+    }
+
+    function showToast(msg, type = 'success') {
+      const t = document.getElementById('toast');
+      t.textContent = msg; t.className = `toast ${type} show`;
+      setTimeout(() => t.classList.remove('show'), 3000);
+    }
+
+    loadHistory();
+  </script>
+</body>
+</html>
